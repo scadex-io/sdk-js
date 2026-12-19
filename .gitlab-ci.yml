@@ -1,0 +1,43 @@
+# Type-checks, lints, tests and builds the package; a tag vX.Y.Z (the same as "version" in package.json) publishes it to this
+# project's npm registry. The platform repository carries this repository as a git submodule at packages/sdk and uses the source.
+stages: [test, publish]
+
+.node:
+  image: node:24-slim
+  before_script:
+    - corepack enable
+    - pnpm install --frozen-lockfile
+
+check:
+  extends: .node
+  stage: test
+  script:
+    - pnpm run check-types
+    - pnpm run lint
+    - pnpm run test
+    - pnpm run build
+
+# The same tests with coverage, beside `check` so it costs the pipeline no time. Fails when coverage falls under the thresholds in
+# vitest.config.ts; GitLab reads the percentage from the log and keeps the lcov file.
+coverage:
+  extends: .node
+  stage: test
+  script:
+    - pnpm run test:coverage
+  coverage: '/All files\s*\|\s*([\d.]+)/'
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    paths:
+      - coverage/lcov.info
+
+publish:
+  extends: .node
+  stage: publish
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
+  script:
+    - test "v$(node -p "require('./package.json').version")" = "$CI_COMMIT_TAG" || { echo "the tag $CI_COMMIT_TAG is not the version in package.json"; exit 1; }
+    - pnpm run build
+    - echo "//gitlab.com/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}" > .npmrc
+    - pnpm publish --no-git-checks

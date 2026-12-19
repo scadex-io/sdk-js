@@ -1,0 +1,104 @@
+{
+  "name": "@scadex.io/sdk",
+  "version": "0.0.2",
+  "description": "Framework-agnostic SDK for connecting to SCADEX Gateway",
+  "author": "SCADEX",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scadex-io/sdk-js.git"
+  },
+  "private": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "require": "./dist/react/index.js",
+      "default": "./dist/react/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "require": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./format": {
+      "types": "./dist/format/tag-value.d.ts",
+      "require": "./dist/format/tag-value.js",
+      "default": "./dist/format/tag-value.js"
+    },
+    "./module-ui": {
+      "types": "./dist/module-ui/index.d.ts",
+      "require": "./dist/module-ui/index.js",
+      "default": "./dist/module-ui/index.js"
+    },
+    "./module-ui/react": {
+      "types": "./dist/module-ui/react.d.ts",
+      "require": "./dist/module-ui/react.js",
+      "default": "./dist/module-ui/react.js"
+    },
+    "./module-ui/vite": {
+      "types": "./dist/module-ui/vite.d.ts",
+      "require": "./dist/module-ui/vite.js",
+      "default": "./dist/module-ui/vite.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "_dev": "tsc --project tsconfig.json --watch",
+    "lint": "eslint src/",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "better-auth": "^1.6.0",
+    "numerable": "^0.3.15"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@types/react": "^19.2.15",
+    "@types/react-dom": "^19.2.3",
+    "@vitest/coverage-v8": "^1.6.1",
+    "@vitest/ui": "^1.6.1",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-only-warn": "^1.2.1",
+    "jsdom": "^27.4.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.59.4",
+    "vitest": "^1.6.1",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "@scadex.io:registry": "https://gitlab.com/api/v4/projects/88980539/packages/npm/"
+  },
+  "packageManager": "pnpm@10.26.2",
+  "engines": {
+    "node": ">=20"
+  }
+}
