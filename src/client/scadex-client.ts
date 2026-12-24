@@ -223,6 +223,12 @@ export class ScadexClient {
   }
 
   /** Current WebSocket connection state. */
+  /**
+   * When the gateway was last heard on the live connection, in Unix milliseconds, or null while nothing has been heard yet. After a drop this is
+   * when the values on screen were last known to be live, which can be some seconds before the drop was noticed.
+   */
+  getLastHeard(): number | null { return this._ws.getLastHeard(); }
+
   getConnectionState(): WsState {
     return this._ws.getState();
   }

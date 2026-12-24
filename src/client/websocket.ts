@@ -236,6 +236,22 @@ type PendingEntry = { msg: TagValueMessage; timer: ReturnType<typeof setTimeout>
 // caught and the optimistic value is reverted.
 const WRITE_OPTIMISTIC_TTL_MS = 2000;
 
+/**
+ * A link can end without anyone saying so: the gateway hangs, a cable is pulled, a firewall forgets the connection. The browser then keeps the
+ * socket open and quiet, and old values look live. So the gateway is asked whether it is there (`ping`, answered with `pong`) when nothing has
+ * arrived for a while, and a socket that stays silent after that is given up and opened again.
+ */
+/** How often a socket is looked at. */
+const WATCH_EVERY_MS = 1_000;
+/** Quiet for this long: ask. */
+const PING_AFTER_SILENCE_MS = 5_000;
+/** Asked, and still nothing after this long: the link is gone. */
+const PONG_WITHIN_MS = 5_000;
+/** The same while the gateway is working on something it was asked (a long history read holds up its answer). */
+const PONG_WHILE_BUSY_MS = 45_000;
+/** An attempt to connect that has not opened by then is given up for a new one. */
+const OPEN_WITHIN_MS = 15_000;
+
 export class WebSocketManager {
   // The socket, which exists exactly while `lifecycle` is connecting, open or failing.
   private ws: WebSocket | null = null;
@@ -281,6 +297,15 @@ export class WebSocketManager {
   private requestAcks = new Map<string, RequestAck>();
   private requestSeq = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private watchTimer: ReturnType<typeof setInterval> | null = null;
+  /** When the gateway was last heard on this socket (when it opened, until something arrived). */
+  private heardAt: number | null = null;
+  /** The same, kept after the socket is gone. */
+  private lastHeard: number | null = null;
+  /** When it was asked whether it is there, while it has not been heard since. */
+  private pingedAt: number | null = null;
+  /** It has answered a ping before. A gateway from before 0.3.4 never does, and its silence then means nothing. */
+  private answersPings = false;
 
   constructor() {}
 
@@ -291,10 +316,12 @@ export class WebSocketManager {
     const socket = new WebSocket(`${proto}//${location.host}/sync`);
     this.ws = socket;
     this.move({ type: "connect" });
+    this.watch(socket);
 
     socket.onopen = () => {
       // A socket replaced by disconnect() and resume() may still report that it opened; it is not the live one.
       if (this.ws !== socket) return;
+      this.heard();
       this.move({ type: "opened" });
       // Whatever changed in the tag tree while this socket was down was never announced to it.
       if (this.openedBefore) this.tagTreeListeners.forEach(fn => fn(null));
@@ -311,6 +338,7 @@ export class WebSocketManager {
     };
 
     socket.onmessage = ({ data }) => {
+      if (this.ws === socket) this.heard();
       try {
         const parsed = JSON.parse(data as string);
         const msgs = Array.isArray(parsed) ? parsed : [parsed];
@@ -319,23 +347,65 @@ export class WebSocketManager {
     };
 
     socket.onerror = () => { if (this.ws === socket) this.move({ type: "error" }); };
-    socket.onclose = () => {
-      // A socket replaced by disconnect() and resume() closes late; the live one must not be touched.
+    socket.onclose = () => this.lose(socket);
+  }
+
+  /** The socket is gone, closed or given up: what hung on it is dropped, and a new one is tried in a moment. */
+  private lose(socket: WebSocket): void {
+    // A socket replaced by disconnect() and resume(), or given up, closes late; the live one must not be touched.
+    if (this.ws !== socket) return;
+    this.ws = null;
+    this.stopWatching();
+    // What this socket was asked is never answered on the next one. Those reads still time out.
+    this.replayAcks.clear();
+    // Revert all in-flight optimistic writes; the server state is unknown.
+    const reverted = [...this.pendingWrites.keys()];
+    for (const entry of this.pendingWrites.values()) clearTimeout(entry.timer);
+    this.pendingWrites.clear();
+    for (const path of reverted) {
+      const shown = this.shownValue(path);
+      if (shown) this.notifyListeners(path, shown);
+    }
+    this.move({ type: "lost" });
+    this.reconnectTimer = setTimeout(() => { this.reconnectTimer = null; this.connect(); }, RECONNECT_DELAY_MS);
+  }
+
+  private heard(): void {
+    this.heardAt = this.lastHeard = Date.now();
+    this.pingedAt = null;
+  }
+
+  private watch(socket: WebSocket): void {
+    this.stopWatching();
+    const started = Date.now();
+    let asked = false;
+    this.heardAt = null;
+    this.pingedAt = null;
+    /** Given up: closing a socket nobody answers can take the browser minutes, so it is not waited for. */
+    const giveUp = () => { this.lose(socket); socket.close(); };
+    this.watchTimer = setInterval(() => {
       if (this.ws !== socket) return;
-      this.ws = null;
-      // What this socket was asked is never answered on the next one. Those reads still time out.
-      this.replayAcks.clear();
-      // Revert all in-flight optimistic writes; the server state is unknown.
-      const reverted = [...this.pendingWrites.keys()];
-      for (const entry of this.pendingWrites.values()) clearTimeout(entry.timer);
-      this.pendingWrites.clear();
-      for (const path of reverted) {
-        const shown = this.shownValue(path);
-        if (shown) this.notifyListeners(path, shown);
+      const now = Date.now();
+      if (this.heardAt === null) {
+        if (now - started >= OPEN_WITHIN_MS) giveUp();
+        return;
       }
-      this.move({ type: "lost" });
-      this.reconnectTimer = setTimeout(() => { this.reconnectTimer = null; this.connect(); }, RECONNECT_DELAY_MS);
-    };
+      if (this.pingedAt !== null) {
+        const patience = this.replayAcks.size > 0 || this.requestAcks.size > 0 ? PONG_WHILE_BUSY_MS : PONG_WITHIN_MS;
+        if (this.answersPings && now - this.pingedAt >= patience) giveUp();
+        return;
+      }
+      // the first one, right after opening, is only to learn whether this gateway answers at all; one that doesn't is not asked again
+      const due = this.answersPings ? now - this.heardAt >= PING_AFTER_SILENCE_MS : !asked;
+      if (!due) return;
+      asked = true;
+      this.pingedAt = now;
+      this.send("ping", {});
+    }, WATCH_EVERY_MS);
+  }
+
+  private stopWatching(): void {
+    if (this.watchTimer) { clearInterval(this.watchTimer); this.watchTimer = null; }
   }
 
   disconnect(): void {
@@ -344,6 +414,7 @@ export class WebSocketManager {
     this.clearRetry();
     const socket = this.ws;
     this.ws = null;
+    this.stopWatching();
     this.replayAcks.clear();
     socket?.close();
   }
@@ -636,6 +707,9 @@ export class WebSocketManager {
 
   isConnected(): boolean { return this.ws?.readyState === WebSocket.OPEN; }
 
+  /** When the gateway was last heard, in Unix milliseconds, or null while nothing has been heard yet. After a drop it is when the link was last known to work. */
+  getLastHeard(): number | null { return this.lastHeard; }
+
   isWriting(path: string): boolean { return this.pendingWrites.has(path); }
 
   /** The one place the lifecycle changes. Listeners hear of it when the state they see (see {@link getState}) changes. */
@@ -807,6 +881,7 @@ export class WebSocketManager {
   }
 
   private handleMessage(msg: { event: string; data?: unknown; message?: string }): void {
+    if (msg.event === "pong") { this.answersPings = true; return; }
     if (msg.event === "tag.value" && msg.data) {
       const d = msg.data as TagValueMessage;
       if (d.private) this.privatePaths.add(d.path);
