@@ -810,6 +810,15 @@ export interface Screen {
 
 export type View = Screen;
 
+/** A view that is on a screen right now. */
+export interface OpenView {
+  viewId: string;
+  /** Pages that show it: tabs, and stations that show nothing else. */
+  screens: number;
+  /** Who is signed in there, each once. */
+  people: string[];
+}
+
 /** Payload row for PUT /screens/:id/components. */
 export interface ScreenComponentPayload {
   id?: string;

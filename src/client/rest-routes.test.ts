@@ -396,6 +396,8 @@ const screenRoutes: Route[] = [
     body: { components: [], baseUpdatedAt: "2026-01-01T00:00:00Z" },
   },
   { name: "views: presence", call: c => c.views.presence("v1"), method: "POST", url: "/api/v1/views/v1/presence" },
+  { name: "views: opened", call: c => c.views.opened("v1", "tab"), method: "POST", url: "/api/v1/views/v1/open", body: { tab: "tab" } },
+  { name: "views: closed", call: c => c.views.closed("v1", "tab"), method: "DELETE", url: "/api/v1/views/v1/open", body: { tab: "tab" } },
   { name: "views: leave", call: c => c.views.leave("v1"), method: "DELETE", url: "/api/v1/views/v1/presence" },
   { name: "views: replace components", call: c => c.views.replaceComponents("v1", [{ localId: "a" }] as never), method: "PUT", url: "/api/v1/views/v1/components", body: [{ localId: "a" }] },
   { name: "views: list folders", call: c => c.views.folders.list(), method: "GET", url: "/api/v1/views/folders" },

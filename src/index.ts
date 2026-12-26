@@ -130,7 +130,7 @@ export type {
   ModbusServerSettingsInput, ModbusServerRow, ModbusServerRowInput, ModbusServerLayoutInput, ModbusServerClient,
 } from "./types/modbus-server.js";
 export type { CronAction, CronOutcome, CronTrigger, CronRunTrigger, CronTriggerKind, CronIntervalMode, CronTagChangeOn, CronAlarmEventKind, CronRecordPolicy, CronHealth, CronJobState, CronJobTrigger, CronRunSummary, CronRun, CronJob, CronJobInput, CronStatus, CronRunsPage, CronPreview, CronMessageResult } from "./types/index.js";
-export type { TagWriteAuditEntry, GatewayLogEntry, GatewayDiagnostics, RuntimeHealth, EventStoreProblem, ScriptConsoleResult, IdentityProvider, IdentityProviderInput, ScreenEditor, Report, ReportInput, AlarmPipeline, AlarmPipelineInput, AlarmPipelineDelivery, EventStream, EventStreamInput, EventStreamDelivery, EventStreamDeliveryStatus, EventStreamDestination, ApiKey, CreatedApiKey } from "./types/index.js";
+export type { TagWriteAuditEntry, GatewayLogEntry, GatewayDiagnostics, RuntimeHealth, EventStoreProblem, ScriptConsoleResult, IdentityProvider, IdentityProviderInput, ScreenEditor, OpenView, Report, ReportInput, AlarmPipeline, AlarmPipelineInput, AlarmPipelineDelivery, EventStream, EventStreamInput, EventStreamDelivery, EventStreamDeliveryStatus, EventStreamDestination, ApiKey, CreatedApiKey } from "./types/index.js";
 export type { GatewayClient, GatewayClientSubscription } from "./types/index.js";
 export type { DatabaseEngineId, DatabaseEngineInfo, DatabaseStatus, DatabaseConnection, DatabaseConnectionInput, StorageRoute } from "./types/index.js";
 export type { ModuleState, ModuleLogLevel, ModuleLogEntry, ModuleLogPage, ModuleLogQuery, ModuleInstallResult, ModuleRemoveResult } from "./types/index.js";

@@ -205,6 +205,15 @@ describe("tag providers", () => {
   });
 });
 
+describe("views on a screen", () => {
+  it("are given as a list, without the envelope", async () => {
+    const gw = gateway(), views = [{ viewId: "v1", screens: 2, people: ["Ada"] }];
+    gw.answer(() => json({ views }));
+    expect(await new Client("http://gateway").views.open()).toEqual(views);
+    expect(gw.calls[0]!.url).toBe("http://gateway/api/v1/views/open");
+  });
+});
+
 describe("modules that may not be installed", () => {
   const client = new Client("http://gateway");
   let gw: ReturnType<typeof gateway>;
